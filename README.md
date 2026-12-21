@@ -1,0 +1,96 @@
+# Melko Infrastructure (`melko-infra`)
+
+Infrastructure AWS modulaire en **Terraform** pour héberger l'API `melko-dossiers-api` sur **Amazon EKS** avec registre **Amazon ECR**, réseau isolé (**VPC** multi-AZ) et authentification **OIDC / IRSA** sans secrets statiques.
+
+Ce dépôt fait partie de la plateforme [`melko-energie-internship`](https://github.com/melko-energie-internship) :
+
+| Dépôt | Rôle | Lien |
+| :--- | :--- | :--- |
+| **`melko-dossiers-api`** | API FastAPI, tests `pytest`, `Dockerfile` non-root, CI/CD | [`melko-energie-internship/melko-dossiers-api`](https://github.com/melko-energie-internship/melko-dossiers-api) |
+| **`melko-k8s`** | Manifestes Kubernetes Kustomize (`base`, `kind`, `eks`) | [`melko-energie-internship/melko-k8s`](https://github.com/melko-energie-internship/melko-k8s) |
+| **`melko-infra`** | Infrastructure AWS en Terraform (VPC, ECR, EKS, IRSA, OIDC) | *(ce dépôt)* |
+
+---
+
+## Architecture & Wrapped Modules
+
+L'infrastructure s'appuie sur des **wrapped modules** locaux (`modules/*`) qui encapsulent les modules officiels `terraform-aws-modules` afin d'imposer des garde-fous sécurité par défaut :
+
+| Module local | Module encapsulé | Ressources & durcissement |
+| :--- | :--- | :--- |
+| `modules/vpc` | `terraform-aws-modules/vpc/aws` | VPC `10.0.0.0/16` sur 2 AZs (`eu-west-3a/b`), 2 subnets publics, 2 subnets privés, NAT Gateway, IGW, VPC Flow Logs, default SG verrouillé |
+| `modules/ecr` | `terraform-aws-modules/ecr/aws` | Dépôt `melko-dossiers-api`, `scan_on_push = true`, tags `IMMUTABLE`, chiffrement KMS, lifecycle policy (15 images max, untagged 7j) |
+| `modules/eks` | `terraform-aws-modules/eks/aws` | Cluster EKS `1.31` en subnets privés, secrets chiffrés KMS, logs control plane, node group managé (`t3.medium`, IMDSv2, EBS chiffré), **IRSA** activé |
+| `modules/github-oidc` | `terraform-aws-modules/iam/aws` | Provider OIDC GitHub + rôle IAM **least privilege** limité à `main` de `melko-dossiers-api` sur l'ARN du dépôt ECR |
+
+### IRSA (IAM Roles for Service Accounts)
+Le module `modules/eks` active `enable_irsa = true` et provisionne deux rôles IAM liés aux ServiceAccounts Kubernetes :
+- **`api_irsa`** : restreint à `system:serviceaccount:melko-api:melko-dossiers-api` (prêt pour accéder à RDS/Secrets Manager/S3 sans clé statique).
+- **`alb_controller_irsa`** : restreint à `kube-system:aws-load-balancer-controller` pour le futur Ingress TLS ALB.
+
+---
+
+## Prérequis & Déploiement
+
+### Prérequis
+- **Terraform >= 1.10.0** (pour le verrouillage natif S3 `use_lockfile = true`).
+- **AWS CLI v2** configuré avec des permissions de provisioning IAM/VPC/ECR/EKS.
+
+### Commandes Terraform
+
+```bash
+# 1. Copier l'exemple de variables
+cp terraform.tfvars.example terraform.tfvars
+
+# 2. Initialiser les providers et modules (ou avec backend S3, voir ci-dessous)
+terraform init
+
+# 3. Vérifier le plan d'exécution
+terraform plan -out=tfplan
+
+# 4. Provisionner l'infrastructure
+terraform apply tfplan
+```
+
+### Activation du backend distant S3 (`use_lockfile = true`)
+
+1. Créer au préalable un bucket S3 chiffré et versionné (ex. `melko-energie-terraform-state`).
+2. Décommenter le bloc `backend "s3"` dans [`backend.tf`](backend.tf) (ou utiliser [`backend.hcl.example`](backend.hcl.example)).
+3. Initialiser avec verrouillage natif S3 (sans table DynamoDB) :
+
+```bash
+terraform init -backend-config=backend.hcl
+```
+
+### Connecter les 3 dépôts après `terraform apply`
+
+```bash
+# Récupérer les valeurs de sortie
+terraform output -raw github_actions_ecr_role_arn   # -> Secret AWS_ROLE_ARN dans melko-dossiers-api
+terraform output -raw ecr_repository_url            # -> Image ECR dans melko-k8s/overlays/eks
+terraform output -raw eks_cluster_name              # -> aws eks update-kubeconfig --region eu-west-3 --name ...
+```
+
+---
+
+## Validation CI/CD (GitHub Actions)
+
+Le workflow [`.github/workflows/terraform.yml`](.github/workflows/terraform.yml) (avec toutes les actions épinglées par commit SHA) exécute automatiquement sur chaque `push` / `pull_request` vers `main` :
+1. `terraform fmt -check -recursive`
+2. `terraform init -backend=false`
+3. `terraform validate`
+4. Scan sécurité **`trivy config .`** bloquant sur `HIGH` et `CRITICAL`.
+
+---
+
+## Estimation et maîtrise des coûts (ordre de grandeur `eu-west-3`)
+
+| Composant | Configuration par défaut | Coût mensuel estimé (USD) | Levier d'optimisation |
+| :--- | :--- | :---: | :--- |
+| **Control Plane EKS** | 1 cluster managé | ~73 \$ | Mutualiser plusieurs environnements via namespaces en hors-prod |
+| **Node Group EKS** | 2 × `t3.medium` On-Demand | ~60 \$ | Passer en instances Spot ou `t3.small` en hors-prod (`eks_node_instance_types`) |
+| **NAT Gateway** | `single_nat_gateway = true` (1 NAT) | ~33 \$ + trafic | 1 seule NAT Gateway par défaut (~33 \$ économisés vs 1 par AZ) |
+| **Amazon ECR** | Chiffrement KMS + Lifecycle 15 images | < 2 \$ | Expiration automatique des images non taggées (7j) et anciennes (> 15) |
+| **KMS & CloudWatch** | 2 clés KMS + Flow Logs (rétention 14j) | ~3–5 \$ | Rétention limitée à 14 jours |
+| **Total estimé** | **Socle complet 24/7** | **~170–175 \$ / mois** | `terraform destroy` immédiat après démonstration |
+

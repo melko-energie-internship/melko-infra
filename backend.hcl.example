@@ -1,0 +1,6 @@
+bucket       = "melko-energie-terraform-state"
+key          = "prod/melko-infra/terraform.tfstate"
+region       = "eu-west-3"
+encrypt      = true
+use_lockfile = true
+
