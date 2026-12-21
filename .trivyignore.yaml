@@ -1,0 +1,5 @@
+misconfigurations:
+  - id: AVD-AWS-0104
+    statement: "Le node group EKS en sous-réseau privé utilise la NAT Gateway pour joindre ECR et les API AWS (HTTPS 443). En environnement de production sans VPC Endpoints dédiés, cette règle egress est requise et contrôlée."
+    paths:
+      - "terraform-aws-modules/eks/aws/.terraform/modules/eks.eks/node_groups.tf"

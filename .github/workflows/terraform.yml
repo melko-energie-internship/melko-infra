@@ -39,6 +39,8 @@ jobs:
         with:
           scan-type: "config"
           scan-ref: "."
+          skip-dirs: ".terraform/modules/eks.eks/examples"
+          trivyignores: ".trivyignore.yaml"
           format: "table"
           exit-code: "1"
           severity: "HIGH,CRITICAL"
