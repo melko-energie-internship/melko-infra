@@ -1,14 +1,22 @@
 # Melko Infrastructure (`melko-infra`)
 
+[![Terraform Validate & Security Scan](https://github.com/melko-energie-internship/melko-infra/actions/workflows/terraform.yml/badge.svg)](https://github.com/melko-energie-internship/melko-infra/actions/workflows/terraform.yml)
+
 Infrastructure AWS modulaire en **Terraform** pour héberger l'API `melko-dossiers-api` sur **Amazon EKS** avec registre **Amazon ECR**, réseau isolé (**VPC** multi-AZ) et authentification **OIDC / IRSA** sans secrets statiques.
 
-Ce dépôt fait partie de la plateforme [`melko-energie-internship`](https://github.com/melko-energie-internship) :
+Ce dépôt fait partie de la plateforme [`melko-energie-internship`](https://github.com/melko-energie-internship) *(voir le [README global de l'organisation](https://github.com/melko-energie-internship))* :
 
 | Dépôt | Rôle | Lien |
 | :--- | :--- | :--- |
-| **`melko-dossiers-api`** | API FastAPI, tests `pytest`, `Dockerfile` non-root, CI/CD | [`melko-energie-internship/melko-dossiers-api`](https://github.com/melko-energie-internship/melko-dossiers-api) |
+| **`melko-dossiers-api`** | API FastAPI, console web `/`, tests `pytest`, `Dockerfile` non-root, CI/CD | [`melko-energie-internship/melko-dossiers-api`](https://github.com/melko-energie-internship/melko-dossiers-api) |
 | **`melko-k8s`** | Manifestes Kubernetes Kustomize (`base`, `kind`, `eks`) | [`melko-energie-internship/melko-k8s`](https://github.com/melko-energie-internship/melko-k8s) |
 | **`melko-infra`** | Infrastructure AWS en Terraform (VPC, ECR, EKS, IRSA, OIDC) | *(ce dépôt)* |
+
+---
+
+## Architecture AWS & DevSecOps
+
+![Architecture Cloud, Kubernetes et DevSecOps — Melko Énergie](docs/architecture.png)
 
 ---
 
