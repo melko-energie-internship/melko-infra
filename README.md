@@ -34,7 +34,7 @@ L'infrastructure s'appuie sur des **wrapped modules** locaux (`modules/*`) qui e
 ### IRSA (IAM Roles for Service Accounts)
 Le module `modules/eks` active `enable_irsa = true` et provisionne deux rôles IAM liés aux ServiceAccounts Kubernetes :
 - **`api_irsa`** : restreint à `system:serviceaccount:melko-api:melko-dossiers-api` (prêt pour accéder à RDS/Secrets Manager/S3 sans clé statique).
-- **`alb_controller_irsa`** : restreint à `kube-system:aws-load-balancer-controller` pour le futur Ingress TLS ALB.
+- **`alb_controller_irsa`** : restreint à `kube-system:aws-load-balancer-controller` pour l'**AWS Load Balancer Controller** (Ingress ALB).
 
 ---
 
