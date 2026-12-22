@@ -34,7 +34,7 @@ variable "public_access_cidrs" {
 variable "node_instance_types" {
   description = "Types d'instances EC2 du node group managé"
   type        = list(string)
-  default     = ["t3.medium"]
+  default     = ["m7i-flex.large"]
 }
 
 variable "node_min_size" {

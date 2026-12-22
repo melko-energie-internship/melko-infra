@@ -73,7 +73,7 @@ variable "eks_public_access_cidrs" {
 variable "eks_node_instance_types" {
   description = "Types d'instances EC2 du node group managé"
   type        = list(string)
-  default     = ["t3.medium"]
+  default     = ["m7i-flex.large"]
 }
 
 variable "eks_node_min_size" {

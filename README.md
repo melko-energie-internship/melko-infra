@@ -28,7 +28,7 @@ L'infrastructure s'appuie sur des **wrapped modules** locaux (`modules/*`) qui e
 | :--- | :--- | :--- |
 | `modules/vpc` | `terraform-aws-modules/vpc/aws` | VPC `10.0.0.0/16` sur 2 AZs (`eu-west-3a/b`), 2 subnets publics, 2 subnets privés, NAT Gateway, IGW, VPC Flow Logs, default SG verrouillé |
 | `modules/ecr` | `terraform-aws-modules/ecr/aws` | Dépôt `melko-dossiers-api`, `scan_on_push = true`, tags `IMMUTABLE`, chiffrement KMS, lifecycle policy (15 images max, untagged 7j) |
-| `modules/eks` | `terraform-aws-modules/eks/aws` | Cluster EKS `1.31` en subnets privés, secrets chiffrés KMS, logs control plane, node group managé (`t3.medium`, IMDSv2, EBS chiffré), **IRSA** activé |
+| `modules/eks` | `terraform-aws-modules/eks/aws` | Cluster EKS `1.31` en subnets privés, secrets chiffrés KMS, logs control plane, node group managé (`m7i-flex.large`, IMDSv2, EBS chiffré), **IRSA** activé |
 | `modules/github-oidc` | `terraform-aws-modules/iam/aws` | Provider OIDC GitHub + rôle IAM **least privilege** limité à `main` de `melko-dossiers-api` sur l'ARN du dépôt ECR |
 
 ### IRSA (IAM Roles for Service Accounts)
@@ -96,7 +96,7 @@ Le workflow [`.github/workflows/terraform.yml`](.github/workflows/terraform.yml)
 | Composant | Configuration par défaut | Coût mensuel estimé (USD) | Levier d'optimisation |
 | :--- | :--- | :---: | :--- |
 | **Control Plane EKS** | 1 cluster managé | ~73 \$ | Mutualiser plusieurs environnements via namespaces en hors-prod |
-| **Node Group EKS** | 2 × `t3.medium` On-Demand | ~60 \$ | Passer en instances Spot ou `t3.small` en hors-prod (`eks_node_instance_types`) |
+| **Node Group EKS** | 2 × `m7i-flex.large` On-Demand | ~60 \$ | Éligible Free Tier AWS ; passer en Spot ou `t3.small` si besoin (`eks_node_instance_types`) |
 | **NAT Gateway** | `single_nat_gateway = true` (1 NAT) | ~33 \$ + trafic | 1 seule NAT Gateway par défaut (~33 \$ économisés vs 1 par AZ) |
 | **Amazon ECR** | Chiffrement KMS + Lifecycle 15 images | < 2 \$ | Expiration automatique des images non taggées (7j) et anciennes (> 15) |
 | **KMS & CloudWatch** | 2 clés KMS + Flow Logs (rétention 14j) | ~3–5 \$ | Rétention limitée à 14 jours |
