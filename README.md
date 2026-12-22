@@ -16,7 +16,7 @@ Ce dépôt fait partie de la plateforme [`melko-energie-internship`](https://git
 
 ## Architecture AWS & DevSecOps
 
-![Architecture Cloud, Kubernetes et DevSecOps — Melko Énergie](docs/architecture.png)
+![Architecture Cloud, Kubernetes et DevSecOps — Melko Énergie](docs/melko-platform-architecture.png)
 
 ---
 
