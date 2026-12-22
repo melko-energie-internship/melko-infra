@@ -44,30 +44,47 @@ Le module `modules/eks` active `enable_irsa = true` et provisionne deux rôles I
 - **Terraform >= 1.10.0** (pour le verrouillage natif S3 `use_lockfile = true`).
 - **AWS CLI v2** configuré avec des permissions de provisioning IAM/VPC/ECR/EKS.
 
-### Commandes Terraform
+### 1. Prérequis : créer le bucket S3 de state (une seule fois en production)
+
+En production, l'état Terraform (`terraform.tfstate`) **ne doit jamais rester en local** : [`backend.tf`](backend.tf) active le backend distant **Amazon S3** avec chiffrement (`encrypt = true`) et verrouillage natif sans DynamoDB (`use_lockfile = true`).
 
 ```bash
-# 1. Copier l'exemple de variables
-cp terraform.tfvars.example terraform.tfvars
+# Créer un bucket S3 chiffré, versionné et privé (remplacer <ACCOUNT_ID>)
+export TF_STATE_BUCKET="melko-energie-tfstate-<ACCOUNT_ID>"
 
-# 2. Initialiser les providers et modules (ou avec backend S3, voir ci-dessous)
-terraform init
+aws s3api create-bucket \
+  --bucket "$TF_STATE_BUCKET" \
+  --region eu-west-3 \
+  --create-bucket-configuration LocationConstraint=eu-west-3
+
+aws s3api put-bucket-versioning \
+  --bucket "$TF_STATE_BUCKET" \
+  --versioning-configuration Status=Enabled
+
+aws s3api put-bucket-encryption \
+  --bucket "$TF_STATE_BUCKET" \
+  --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}'
+
+aws s3api put-public-access-block \
+  --bucket "$TF_STATE_BUCKET" \
+  --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+```
+
+### 2. Commandes Terraform
+
+```bash
+# 1. Configurer les variables et le nom du bucket de state
+cp terraform.tfvars.example terraform.tfvars
+cp backend.hcl.example backend.hcl
+
+# 2. Initialiser Terraform avec le backend distant S3 (use_lockfile = true)
+terraform init -backend-config=backend.hcl
 
 # 3. Vérifier le plan d'exécution
 terraform plan -out=tfplan
 
 # 4. Provisionner l'infrastructure
 terraform apply tfplan
-```
-
-### Activation du backend distant S3 (`use_lockfile = true`)
-
-1. Créer au préalable un bucket S3 chiffré et versionné (ex. `melko-energie-terraform-state`).
-2. Décommenter le bloc `backend "s3"` dans [`backend.tf`](backend.tf) (ou utiliser [`backend.hcl.example`](backend.hcl.example)).
-3. Initialiser avec verrouillage natif S3 (sans table DynamoDB) :
-
-```bash
-terraform init -backend-config=backend.hcl
 ```
 
 ### Connecter les 3 dépôts après `terraform apply`
