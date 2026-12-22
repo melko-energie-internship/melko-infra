@@ -39,8 +39,11 @@ module "github_oidc_role" {
   source  = "terraform-aws-modules/iam/aws//modules/iam-github-oidc-role"
   version = "~> 5.0"
 
-  name     = var.role_name
-  subjects = ["repo:${var.github_org}/${var.github_repo}:ref:refs/heads/${var.github_branch}"]
+  name = var.role_name
+  subjects = [
+    "repo:${var.github_org}/${var.github_repo}:ref:refs/heads/${var.github_branch}",
+    "repo:${var.github_org}@*/${var.github_repo}@*:ref:refs/heads/${var.github_branch}",
+  ]
 
   policies = {
     ECRPush = aws_iam_policy.ecr_push.arn
